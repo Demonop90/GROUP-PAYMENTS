@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>GROUP PAYMENTS</title>
+  <!-- Move these scripts to just before </body> for safer loading -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-b from-slate-50 to-white min-h-screen text-slate-900">
+  <div id="app" class="max-w-4xl mx-auto p-6">
+    <!-- Header Section -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between mb-6 gap-3">
+      <h1 class="text-3xl md:text-4xl font-bold tracking-tight">💳 GROUP PAYMENTS</h1>
+      <div class="flex flex-col md:flex-row gap-2">
+        <a href="https://x.com/demongmr1" target="_blank" class="...">Follow @demongmr1</a>
+        <a :href="shareUrl" target="_blank" class="...">Share on X</a>
+      </div>
+    </header>
+    <!-- Main UI: Bill, Intent Form, Wallets (kept same) -->
+    <!-- ... (rest of your markup with Vue bindings) ... -->
+  </div>
+
+  <!-- Load JS libraries at the end -->
+  <script src="https://cdn.jsdelivr.net/npm/vue@3.4.0/dist/vue.global.prod.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/uuid@9.0.1/dist/umd/uuidv4.min.js" defer></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const { createApp, ref, computed } = Vue;
+      const siteUrl = "https://anoma-group-payments.vercel.app";
+
+      createApp({
+        setup() {
+          const currency = ref("USD");
+          const participants = ref([
+            { id: uuidv4(), name: "Alice", balance: 200 },
+            { id: uuidv4(), name: "Bob", balance: 200 },
+            { id: uuidv4(), name: "Carol", balance: 200 },
+          ]);
+          const restaurant = ref({ id: uuidv4(), name: "The Cozy Spoon", balance: 0 });
+          const bill = ref({ id: uuidv4(), title: "Dinner", amount: 100, settled: false });
+          const intents = ref([]);
+
+          const intentUserId = ref(participants.value[0].id);
+          const intentKind = ref("percent");
+          const intentValue = ref(25);
+
+          const computedCommit = computed(() => {
+            if (intentKind.value === "fixed") return intentValue.value || 0;
+            return ((bill.value.amount * (intentValue.value || 0)) / 100).toFixed(2);
+          });
+
+          const openAmount = computed(() => {
+            const committed = intents.value.reduce((sum, i) => sum + i.commitAmount, 0);
+            return Math.max(bill.value.amount - committed, 0);
+          });
+
+          const pendingIntents = computed(() => intents.value.filter(i => !i.settled));
+
+          function addIntent() {
+            if (bill.value.settled) return;
+            const u = participants.value.find(p => p.id === intentUserId.value);
+            const commit = Number(computedCommit.value);
+            if (!u || commit <= 0) return;
+            intents.value.push({
+              id: uuidv4(),
+              userId: u.id,
+              userName: u.name,
+              commitAmount: commit,
+              settled: false,
+            });
+            attemptSettle();
+          }
+
+          function attemptSettle() {
+            const total = intents.value.reduce((sum, i) => sum + i.commitAmount, 0);
+            if (total < bill.value.amount) return;
+            intents.value.forEach(i => {
+              const p = participants.value.find(p => p.id === i.userId);
+              if (p) p.balance -= i.commitAmount;
+              i.settled = true;
+            });
+            restaurant.value.balance += bill.value.amount;
+            bill.value.settled = true;
+          }
+
+          function removeIntent(id) {
+            intents.value = intents.value.filter(i => i.id !== id);
+          }
+
+          function resetDemo() {
+            participants.value = [
+              { id: uuidv4(), name: "Alice", balance: 200 },
+              { id: uuidv4(), name: "Bob", balance: 200 },
+              { id: uuidv4(), name: "Carol", balance: 200 },
+            ];
+            restaurant.value = { id: uuidv4(), name: "The Cozy Spoon", balance: 0 };
+            bill.value = { id: uuidv4(), title: "Dinner", amount: 100, settled: false };
+            intents.value = [];
+          }
+
+          function format(n) {
+            return new Intl.NumberFormat(undefined, {
+              style: "currency",
+              currency: currency.value,
+            }).format(n);
+          }
+
+          const shareUrl = computed(() => {
+            const text = encodeURIComponent(
+              `Just tried GROUP PAYMENTS — seamless group bill splitting! Check it out: ${siteUrl} @demongmr1`
+            );
+            return `https://twitter.com/intent/tweet?text=${text}`;
+          });
+
+          return {
+            currency,
+            participants,
+            restaurant,
+            bill,
+            intents,
+            intentUserId,
+            intentKind,
+            intentValue,
+            computedCommit,
+            openAmount,
+            pendingIntents,
+            addIntent,
+            removeIntent,
+            resetDemo,
+            format,
+            shareUrl,
+          };
+        },
+      }).mount("#app");
+    });
+  </script>
+</body>
+</html>
