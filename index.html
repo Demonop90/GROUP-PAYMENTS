@@ -4,30 +4,112 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>GROUP PAYMENTS</title>
-  <!-- Move these scripts to just before </body> for safer loading -->
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-gradient-to-b from-slate-50 to-white min-h-screen text-slate-900">
+
   <div id="app" class="max-w-4xl mx-auto p-6">
-    <!-- Header Section -->
+    <!-- Header -->
     <header class="flex flex-col md:flex-row md:items-center md:justify-between mb-6 gap-3">
       <h1 class="text-3xl md:text-4xl font-bold tracking-tight">💳 GROUP PAYMENTS</h1>
       <div class="flex flex-col md:flex-row gap-2">
-        <a href="https://x.com/demongmr1" target="_blank" class="...">Follow @demongmr1</a>
-        <a :href="shareUrl" target="_blank" class="...">Share on X</a>
+        <a href="https://x.com/demongmr1" target="_blank"
+          class="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-black text-white font-medium hover:bg-black/80">
+          Follow @demongmr1
+        </a>
+        <a v-bind:href="shareUrl" target="_blank"
+          class="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-sky-500 text-white font-medium hover:bg-sky-600">
+          Share on X
+        </a>
       </div>
     </header>
-    <!-- Main UI: Bill, Intent Form, Wallets (kept same) -->
-    <!-- ... (rest of your markup with Vue bindings) ... -->
+
+    <!-- Bill Section -->
+    <div class="border rounded-2xl p-4 bg-white shadow mb-4">
+      <h2 class="font-semibold text-lg mb-2">Bill</h2>
+      <label class="block text-sm">Title</label>
+      <input v-model="bill.title" class="w-full border rounded-xl px-3 py-2 mb-2"/>
+      <label class="block text-sm">Amount ({{currency}})</label>
+      <input v-model.number="bill.amount" type="number" class="w-full border rounded-xl px-3 py-2 mb-2"/>
+      <div class="flex justify-between text-sm">
+        <span>Open Amount</span>
+        <span class="font-semibold">{{ format(openAmount) }}</span>
+      </div>
+      <div class="mt-2">
+        <button @click="resetDemo" class="px-3 py-2 bg-black text-white rounded-xl text-sm">
+          Reset
+        </button>
+      </div>
+    </div>
+
+    <!-- Intent Form -->
+    <div class="border rounded-2xl p-4 bg-white shadow mb-4">
+      <h2 class="font-semibold text-lg mb-3">Post an Intent</h2>
+      <div class="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+        <div>
+          <label class="text-sm">User</label>
+          <select v-model="intentUserId" class="w-full border rounded-xl px-3 py-2">
+            <option v-for="p in participants" :key="p.id" :value="p.id">{{p.name}}</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-sm">Type</label>
+          <select v-model="intentKind" class="w-full border rounded-xl px-3 py-2">
+            <option value="percent">Percent</option>
+            <option value="fixed">Fixed</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-sm">Value</label>
+          <input v-model.number="intentValue" type="number"
+            class="w-full border rounded-xl px-3 py-2"/>
+        </div>
+        <div>
+          <label class="text-sm">Commit</label>
+          <div class="px-3 py-2 border rounded-xl bg-slate-50">{{ format(computedCommit) }}</div>
+        </div>
+        <div>
+          <button @click="addIntent"
+            class="px-3 py-2 bg-black text-white rounded-xl text-sm w-full">
+            Add
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-4">
+        <h3 class="text-sm font-semibold mb-2">Pending Intents</h3>
+        <div v-if="pendingIntents.length===0" class="text-sm text-slate-500">
+          No intents yet.
+        </div>
+        <div v-for="i in pendingIntents" :key="i.id"
+          class="flex justify-between items-center border rounded-xl px-3 py-2 mb-2">
+          <span class="text-sm">{{i.userName}} → <b>{{format(i.commitAmount)}}</b></span>
+          <button @click="removeIntent(i.id)"
+            class="text-slate-500 hover:text-red-600">✕</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Wallets -->
+    <div class="border rounded-2xl p-4 bg-white shadow mb-4">
+      <h2 class="font-semibold text-lg mb-2">Wallets</h2>
+      <div v-for="p in participants" :key="p.id"
+        class="flex justify-between border rounded-xl px-3 py-2 mb-2">
+        <span>{{p.name}}</span><span>{{format(p.balance)}}</span>
+      </div>
+      <div class="flex justify-between border rounded-xl px-3 py-2 font-medium bg-slate-50">
+        <span>{{restaurant.name}}</span><span>{{format(restaurant.balance)}}</span>
+      </div>
+    </div>
   </div>
 
-  <!-- Load JS libraries at the end -->
+  <!-- Load scripts for Vue and UUID -->
   <script src="https://cdn.jsdelivr.net/npm/vue@3.4.0/dist/vue.global.prod.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/uuid@9.0.1/dist/umd/uuidv4.min.js" defer></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
       const { createApp, ref, computed } = Vue;
-      const siteUrl = "https://anoma-group-payments.vercel.app";
+      const siteUrl = "https://demonop90.github.io/GROUP-PAYMENTS";
 
       createApp({
         setup() {
@@ -114,22 +196,10 @@
           });
 
           return {
-            currency,
-            participants,
-            restaurant,
-            bill,
-            intents,
-            intentUserId,
-            intentKind,
-            intentValue,
-            computedCommit,
-            openAmount,
-            pendingIntents,
-            addIntent,
-            removeIntent,
-            resetDemo,
-            format,
-            shareUrl,
+            currency, participants, restaurant, bill, intents,
+            intentUserId, intentKind, intentValue,
+            computedCommit, openAmount, pendingIntents,
+            addIntent, removeIntent, resetDemo, format, shareUrl
           };
         },
       }).mount("#app");
